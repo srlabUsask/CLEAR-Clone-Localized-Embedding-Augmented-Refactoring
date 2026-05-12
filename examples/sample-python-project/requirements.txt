@@ -1,0 +1,2 @@
+# Empty — present so the extension's project-type detector recognises this
+# as a Python project and pre-fills the wizard with `py`.

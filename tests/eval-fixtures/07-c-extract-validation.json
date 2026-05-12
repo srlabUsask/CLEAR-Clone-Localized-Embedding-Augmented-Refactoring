@@ -1,0 +1,15 @@
+{
+  "name": "c-extract-validation",
+  "language": "c",
+  "description": "Identical pre-condition check duplicated in two arithmetic helpers.",
+  "clones": [
+    {
+      "$": { "file": "/repo/src/math2.c", "startline": 5, "endline": 12 },
+      "content": "int add(int a, int b) {\n    if (a < 0 || b < 0) {\n        fprintf(stderr, \"non-negative only\\n\");\n        return -1;\n    }\n    int result = a + b;\n    return result;\n}"
+    },
+    {
+      "$": { "file": "/repo/src/math2.c", "startline": 14, "endline": 21 },
+      "content": "int subtract(int a, int b) {\n    if (a < 0 || b < 0) {\n        fprintf(stderr, \"non-negative only\\n\");\n        return -1;\n    }\n    int result = a - b;\n    return result;\n}"
+    }
+  ]
+}

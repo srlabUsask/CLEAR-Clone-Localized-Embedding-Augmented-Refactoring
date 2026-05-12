@@ -1,0 +1,76 @@
+{
+  "timestamp": "2026-05-05T03:05:28.742Z",
+  "mode": "rag",
+  "fixtureCount": 3,
+  "results": [
+    {
+      "fixture": "extract-method-arithmetic",
+      "runs": {
+        "rag": {
+          "label": "rag",
+          "ok": true,
+          "ms": 8610,
+          "suggestions": [
+            {
+              "file": "/repo/src/StatsA.java",
+              "startline": 10,
+              "endline": 18,
+              "replacement": "public int totalA(int[] xs) {\n    int s = 0;\n    for (int i = 0; i < xs.length; i++) {\n        s += xs[i];\n    }\n    return s;\n}",
+              "explanation": "Refactoring failed - please try again with a different provider or smaller code sample"
+            }
+          ],
+          "retrieved": {
+            "accepted": [],
+            "rejected": []
+          }
+        }
+      }
+    },
+    {
+      "fixture": "pull-up-validation",
+      "runs": {
+        "rag": {
+          "label": "rag",
+          "ok": true,
+          "ms": 10613,
+          "suggestions": [
+            {
+              "file": "/repo/src/svc/UserService.java",
+              "startline": 5,
+              "endline": 15,
+              "replacement": "private void validate(String name, int age) {\n    if (name == null || name.isEmpty()) throw new IllegalArgumentException(\"name\");\n    if (age < 0 || age > 150) throw new IllegalArgumentException(\"age\");\n}",
+              "explanation": "Refactoring failed - please try again with a different provider or smaller code sample"
+            }
+          ],
+          "retrieved": {
+            "accepted": [],
+            "rejected": []
+          }
+        }
+      }
+    },
+    {
+      "fixture": "replace-conditional-with-polymorphism",
+      "runs": {
+        "rag": {
+          "label": "rag",
+          "ok": true,
+          "ms": 9562,
+          "suggestions": [
+            {
+              "file": "/repo/src/Geom.java",
+              "startline": 10,
+              "endline": 28,
+              "replacement": "public double area(Shape s) {\n    switch (s.kind) {\n        case CIRCLE: return Math.PI * s.r * s.r;\n        case SQUARE: return s.side * s.side;\n        case RECT:   return s.w * s.h;\n        default: throw new IllegalStateException();\n    }\n}",
+              "explanation": "Refactoring failed - please try again with a different provider or smaller code sample"
+            }
+          ],
+          "retrieved": {
+            "accepted": [],
+            "rejected": []
+          }
+        }
+      }
+    }
+  ]
+}

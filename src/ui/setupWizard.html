@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline';">
+    <style>
+        body {
+            padding: 20px;
+            font-family: var(--vscode-font-family);
+            color: var(--vscode-foreground);
+            background-color: var(--vscode-editor-background);
+        }
+        .wizard-container {
+            max-width: 600px;
+            margin: 0 auto;
+        }
+        .step {
+            display: none;
+            margin-bottom: 20px;
+        }
+        .step.active {
+            display: block;
+        }
+        .input-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            color: var(--vscode-foreground);
+        }
+        input[type="text"],
+        input[type="password"],
+        select {
+            width: 100%;
+            padding: 8px;
+            margin-bottom: 10px;
+            background: var(--vscode-input-background);
+            color: var(--vscode-input-foreground);
+            border: 1px solid var(--vscode-input-border);
+            box-sizing: border-box;
+        }
+        /* On Linux + Electron, the native <select> popup is rendered by the
+           host OS widget (GTK), not by Chromium — so CSS on <option> is
+           ignored and the dropdown panel often shows white-on-white in
+           dark themes. We hide the native <select> and overlay our own
+           custom dropdown widget that's fully in our control. The native
+           <select>.value API is preserved (so existing finishSetup() code
+           keeps working) — we just sync the hidden <select> when the
+           visible custom widget changes. */
+        select.vsc-native {
+            position: absolute;
+            opacity: 0;
+            pointer-events: none;
+            height: 0;
+            width: 0;
+        }
+        .vsc-select {
+            position: relative;
+            margin-bottom: 10px;
+            font-family: var(--vscode-font-family);
+        }
+        .vsc-select-button {
+            display: flex; align-items: center; justify-content: space-between;
+            width: 100%; padding: 8px 12px;
+            background: var(--vscode-input-background);
+            color: var(--vscode-input-foreground);
+            border: 1px solid var(--vscode-input-border);
+            border-radius: 2px;
+            cursor: pointer;
+            text-align: left;
+            box-sizing: border-box;
+            font-size: inherit;
+            font-family: inherit;
+        }
+        .vsc-select-button:hover {
+            border-color: var(--vscode-focusBorder, #007fd4);
+        }
+        .vsc-select.open .vsc-select-button {
+            border-color: var(--vscode-focusBorder, #007fd4);
+        }
+        .vsc-select-button::after {
+            content: '';
+            display: inline-block; margin-left: 8px;
+            border: 4px solid transparent;
+            border-top-color: var(--vscode-input-foreground);
+            transform: translateY(2px);
+            transition: transform .15s;
+        }
+        .vsc-select.open .vsc-select-button::after {
+            transform: translateY(-2px) rotate(180deg);
+        }
+        .vsc-select-list {
+            position: absolute;
+            top: 100%; left: 0; right: 0;
+            margin-top: 2px;
+            background: var(--vscode-dropdown-background, #252526);
+            color: var(--vscode-dropdown-foreground, #cccccc);
+            border: 1px solid var(--vscode-dropdown-border, var(--vscode-input-border));
+            border-radius: 2px;
+            max-height: 240px;
+            overflow-y: auto;
+            display: none;
+            z-index: 1000;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+        }
+        .vsc-select.open .vsc-select-list { display: block; }
+        .vsc-select-option {
+            padding: 6px 12px;
+            cursor: pointer;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .vsc-select-option:hover,
+        .vsc-select-option.highlighted {
+            background: var(--vscode-list-hoverBackground, #2a2d2e);
+        }
+        .vsc-select-option.selected {
+            background: var(--vscode-list-activeSelectionBackground, #094771);
+            color: var(--vscode-list-activeSelectionForeground, #ffffff);
+        }
+        button {
+            padding: 8px 16px;
+            margin-right: 8px;
+            background: var(--vscode-button-background);
+            color: var(--vscode-button-foreground);
+            border: none;
+            cursor: pointer;
+        }
+        button:hover {
+            background: var(--vscode-button-hoverBackground);
+        }
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .error {
+            color: var(--vscode-errorForeground);
+            margin-top: 5px;
+            font-size: 12px;
+        }
+        .success {
+            color: var(--vscode-notificationsInfoIcon-foreground);
+            margin-top: 5px;
+        }
+        .progress {
+            height: 4px;
+            background: var(--vscode-progressBar-background);
+            margin-bottom: 20px;
+            transform-origin: left;
+        }
+    </style>
+</head>
+<body>
+    <div class="wizard-container">
+        <div class="progress"></div>
+        <div class="step active" id="welcome">
+            <h2>Welcome to CLEAR</h2>
+            <p>Let's set up your clone detection environment. This wizard will help you configure:</p>
+            <ul>
+                <li>NiCad Installation Path</li>
+                <li>Clone Detection Settings</li>
+                <li>AI Model Preferences</li>
+            </ul>
+            <button onclick="nextStep('nicad')">Get Started</button>
+        </div>
+
+        <div class="step" id="nicad">
+            <h2>NiCad Configuration</h2>
+            <div class="input-group">
+                <label for="nicadPath">NiCad Installation Path:</label>
+                <input type="text" id="nicadPath" placeholder="e.g., /path/to/nicad">
+                <button onclick="selectDirectory()">Browse</button>
+                <div class="error" id="nicadError" style="display: none;"></div>
+            </div>
+            <div id="validationStatus"></div>
+            <button onclick="prevStep('welcome')">Back</button>
+            <button onclick="validateAndNextStep()" id="nicadNext">Next</button>
+        </div>
+
+        <div class="step" id="detection">
+            <h2>Clone Detection Settings</h2>
+            <div class="input-group">
+                <label for="language">Primary Language:</label>
+                <select id="language" class="vsc-native">
+                    <option value="java">Java</option>
+                    <option value="py">Python</option>
+                    <option value="c">C / C++ (uses C extractor)</option>
+                    <option value="cs">C#</option>
+                    <option value="php">PHP</option>
+                    <option value="rb">Ruby</option>
+                    <option value="rs">Rust</option>
+                    <option value="swift">Swift</option>
+                    <option value="sol">Solidity</option>
+                </select>
+                <div class="meta" style="font-size:11px; color: var(--vscode-descriptionForeground); margin-top: 4px;">
+                    NiCad's TXL extractors define the language codes. JavaScript/TypeScript are not natively supported.
+                </div>
+            </div>
+            <div class="input-group">
+                <label for="granularity">Clone Detection Level:</label>
+                <select id="granularity" class="vsc-native">
+                    <option value="functions">Functions/Methods</option>
+                    <option value="blocks">Code Blocks</option>
+                    <option value="classes">Classes</option>
+                </select>
+            </div>
+            <div class="input-group">
+                <label for="cloneType">Clone Type:</label>
+                <select id="cloneType" class="vsc-native">
+                    <option value="default-report">Default (near-miss)</option>
+                    <option value="type1-report">Type 1 — Exact</option>
+                    <option value="type2c-report">Type 2 — Consistent renaming</option>
+                    <option value="type3-1-report">Type 3 — Near-miss (gapped)</option>
+                </select>
+            </div>
+            <button onclick="prevStep('nicad')">Back</button>
+            <button onclick="nextStep('ai')">Next</button>
+        </div>
+
+        <div class="step" id="ai">
+            <h2>AI Assistant Configuration</h2>
+            <div class="input-group">
+                <p>Select AI providers for code analysis and refactoring suggestions:</p>
+                
+                <div class="provider-option">
+                    <label>
+                        <input type="checkbox" id="enableOllama" onchange="toggleOllamaSettings()">
+                        Enable Ollama (Local AI, recommended)
+                    </label>
+                    <div id="ollamaSettings" style="display: none; margin-left: 20px;">
+                        <label for="ollamaModel">Ollama Model:</label>
+                        <select id="ollamaModel" class="vsc-native">
+                            <option value="codellama">Code Llama (default)</option>
+                        </select>
+                        <div id="ollamaStatus" class="error" style="margin-top:6px;"></div>
+                        <button onclick="testOllamaConnection()" id="testOllama">Test Connection</button>
+                        <button onclick="refreshOllamaModels()" id="refreshOllamaBtn" style="margin-left:6px;">Refresh Models</button>
+                    </div>
+                </div>
+
+                <div class="provider-option" style="margin-top: 15px;">
+                    <label>
+                        <input type="checkbox" id="enableGPT" onchange="toggleGPTSettings()">
+                        Enable OpenAI GPT
+                    </label>
+                    <div id="gptSettings" style="display: none; margin-left: 20px;">
+                        <label for="gptKey">OpenAI API Key:</label>
+                        <input type="password" id="gptKey" placeholder="sk-..." onblur="validateApiKey('openai')">
+                        <div id="gptKeyStatus" class="error" style="margin-top:6px;"></div>
+                    </div>
+                </div>
+
+                <div class="provider-option" style="margin-top: 15px;">
+                    <label>
+                        <input type="checkbox" id="enableClaude" onchange="toggleClaudeSettings()">
+                        Enable Anthropic Claude
+                    </label>
+                    <div id="claudeSettings" style="display: none; margin-left: 20px;">
+                        <label for="claudeKey">Anthropic API Key:</label>
+                        <input type="password" id="claudeKey" placeholder="sk_ant-..." onblur="validateApiKey('anthropic')">
+                        <div id="claudeKeyStatus" class="error" style="margin-top:6px;"></div>
+                    </div>
+                </div>
+            </div>
+            <button onclick="prevStep('detection')">Back</button>
+            <button onclick="finishSetup()">Finish Setup</button>
+        </div>
+    </div>
+
+    <script>
+        const vscode = acquireVsCodeApi();
+        let currentStep = 'welcome';
+
+        // ── Custom dropdown widget ────────────────────────────────────────
+        // The native <select> popup on Linux+Electron renders via GTK and
+        // ignores our CSS — options end up white-on-white in dark themes.
+        // This wraps every <select class="vsc-native"> with a fully styled
+        // div-based dropdown. The native <select> stays as the source of
+        // truth for `.value` (so getElementById('language').value works
+        // unchanged), but is hidden; the custom widget syncs both ways.
+        function vscEnhanceSelect(nativeSelect) {
+            if (!nativeSelect || nativeSelect.dataset.vscEnhanced === '1') return;
+            nativeSelect.dataset.vscEnhanced = '1';
+
+            const wrap = document.createElement('div');
+            wrap.className = 'vsc-select';
+            wrap.dataset.for = nativeSelect.id;
+
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'vsc-select-button';
+            button.setAttribute('aria-haspopup', 'listbox');
+            button.setAttribute('aria-expanded', 'false');
+
+            const labelSpan = document.createElement('span');
+            labelSpan.className = 'vsc-select-label';
+            button.appendChild(labelSpan);
+
+            const list = document.createElement('div');
+            list.className = 'vsc-select-list';
+            list.setAttribute('role', 'listbox');
+
+            wrap.appendChild(button);
+            wrap.appendChild(list);
+            nativeSelect.parentNode.insertBefore(wrap, nativeSelect.nextSibling);
+
+            const rebuildList = () => {
+                list.innerHTML = '';
+                Array.from(nativeSelect.options).forEach((opt, idx) => {
+                    const item = document.createElement('div');
+                    item.className = 'vsc-select-option';
+                    item.setAttribute('role', 'option');
+                    item.dataset.value = opt.value;
+                    item.textContent = opt.textContent;
+                    if (opt.selected) item.classList.add('selected');
+                    item.addEventListener('click', () => {
+                        nativeSelect.value = opt.value;
+                        nativeSelect.dispatchEvent(new Event('change', { bubbles: true }));
+                        list.querySelectorAll('.vsc-select-option').forEach(n => n.classList.remove('selected'));
+                        item.classList.add('selected');
+                        labelSpan.textContent = opt.textContent;
+                        wrap.classList.remove('open');
+                        button.setAttribute('aria-expanded', 'false');
+                    });
+                    list.appendChild(item);
+                });
+                const sel = nativeSelect.options[nativeSelect.selectedIndex];
+                labelSpan.textContent = sel ? sel.textContent : '';
+            };
+
+            rebuildList();
+            // Re-render whenever the native select's option list changes
+            // (e.g. ollamaModelsResult replaces the model options at runtime).
+            new MutationObserver(rebuildList).observe(nativeSelect, { childList: true });
+            // Also re-render if .value is set programmatically.
+            nativeSelect.addEventListener('change', () => {
+                const sel = nativeSelect.options[nativeSelect.selectedIndex];
+                if (sel) {
+                    labelSpan.textContent = sel.textContent;
+                    list.querySelectorAll('.vsc-select-option').forEach(n => {
+                        n.classList.toggle('selected', n.dataset.value === sel.value);
+                    });
+                }
+            });
+
+            button.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const isOpen = wrap.classList.toggle('open');
+                button.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+                // Close any other open custom dropdowns
+                document.querySelectorAll('.vsc-select.open').forEach(other => {
+                    if (other !== wrap) other.classList.remove('open');
+                });
+            });
+        }
+
+        // Close any open dropdown on outside click / Escape.
+        document.addEventListener('click', () => {
+            document.querySelectorAll('.vsc-select.open').forEach(n => n.classList.remove('open'));
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                document.querySelectorAll('.vsc-select.open').forEach(n => n.classList.remove('open'));
+            }
+        });
+
+        // Enhance every existing native select on load.
+        document.addEventListener('DOMContentLoaded', () => {
+            document.querySelectorAll('select.vsc-native').forEach(vscEnhanceSelect);
+        });
+
+        function updateProgress() {
+            const steps = ['welcome', 'nicad', 'detection', 'ai'];
+            const currentIndex = steps.indexOf(currentStep);
+            const progress = ((currentIndex + 1) / steps.length) * 100;
+            document.querySelector('.progress').style.width = `${progress}%`;
+        }
+
+        function showStep(stepId) {
+            document.querySelectorAll('.step').forEach(step => {
+                step.classList.remove('active');
+            });
+            document.getElementById(stepId).classList.add('active');
+            currentStep = stepId;
+            updateProgress();
+        }
+
+        function nextStep(stepId) {
+            showStep(stepId);
+        }
+
+        function prevStep(stepId) {
+            showStep(stepId);
+        }
+
+        function selectDirectory() {
+            vscode.postMessage({ command: 'selectDirectory' });
+        }
+
+        function validateAndNextStep() {
+            const path = document.getElementById('nicadPath').value;
+            vscode.postMessage({ 
+                command: 'validateNicad',
+                path: path
+            });
+        }
+
+        function toggleOllamaSettings() {
+            const enabled = document.getElementById('enableOllama').checked;
+            document.getElementById('ollamaSettings').style.display = enabled ? 'block' : 'none';
+            if (enabled) refreshOllamaModels();
+        }
+
+        function refreshOllamaModels() {
+            const status = document.getElementById('ollamaStatus');
+            status.textContent = 'Checking Ollama…';
+            status.style.color = 'var(--vscode-descriptionForeground)';
+            vscode.postMessage({ command: 'listOllamaModels', endpoint: 'http://localhost:11434' });
+        }
+
+        function validateApiKey(provider) {
+            const id = provider === 'openai' ? 'gptKey' : 'claudeKey';
+            const statusId = provider === 'openai' ? 'gptKeyStatus' : 'claudeKeyStatus';
+            const key = document.getElementById(id).value;
+            if (!key) return;
+            const status = document.getElementById(statusId);
+            status.textContent = 'Validating…';
+            status.style.color = 'var(--vscode-descriptionForeground)';
+            vscode.postMessage({ command: 'validateApiKey', provider, key });
+        }
+
+        function toggleGPTSettings() {
+            const enabled = document.getElementById('enableGPT').checked;
+            document.getElementById('gptSettings').style.display = enabled ? 'block' : 'none';
+            if (enabled) {
+                vscode.postMessage({ command: 'checkGPTKey' });
+            }
+        }
+
+        function toggleClaudeSettings() {
+            const enabled = document.getElementById('enableClaude').checked;
+            document.getElementById('claudeSettings').style.display = enabled ? 'block' : 'none';
+            if (enabled) {
+                vscode.postMessage({ command: 'checkClaudeKey' });
+            }
+        }
+
+        function testOllamaConnection() {
+            vscode.postMessage({ command: 'testOllama' });
+            const button = document.getElementById('testOllama');
+            button.disabled = true;
+            button.textContent = 'Testing...';
+        }
+
+        function finishSetup() {
+            const config = {
+                nicadPath: document.getElementById('nicadPath').value,
+                language: document.getElementById('language').value,
+                granularity: document.getElementById('granularity').value,
+                cloneType: document.getElementById('cloneType').value,
+                
+                // AI provider settings
+                enableOllama: document.getElementById('enableOllama').checked,
+                ollamaModel: document.getElementById('enableOllama').checked ? document.getElementById('ollamaModel').value : null,
+                
+                enableGPT: document.getElementById('enableGPT').checked,
+                gptKey: document.getElementById('enableGPT').checked ? document.getElementById('gptKey').value : null,
+                
+                enableClaude: document.getElementById('enableClaude').checked,
+                claudeKey: document.getElementById('enableClaude').checked ? document.getElementById('claudeKey').value : null
+            };
+            
+            // Validate at least one AI provider is enabled
+            if (!config.enableOllama && !config.enableGPT && !config.enableClaude) {
+                vscode.postMessage({ 
+                    command: 'showError',
+                    message: 'Please enable at least one AI provider for code analysis'
+                });
+                return;
+            }
+            
+            // Validate API keys if external providers are enabled
+            if (config.enableGPT && !config.gptKey) {
+                vscode.postMessage({ 
+                    command: 'showError',
+                    message: 'Please enter your OpenAI API key to use GPT'
+                });
+                return;
+            }
+            if (config.enableClaude && !config.claudeKey) {
+                vscode.postMessage({ 
+                    command: 'showError',
+                    message: 'Please enter your Anthropic API key to use Claude'
+                });
+                return;
+            }
+            
+            vscode.postMessage({ 
+                command: 'finishSetup',
+                config: config
+            });
+        }
+
+        window.addEventListener('message', event => {
+            const message = event.data;
+            switch (message.command) {
+                case 'updateNicadPath':
+                    document.getElementById('nicadPath').value = message.path;
+                    break;
+                case 'validationResult':
+                    const status = document.getElementById('validationStatus');
+                    const error = document.getElementById('nicadError');
+                    const nextButton = document.getElementById('nicadNext');
+                    if (message.success) {
+                        status.innerHTML = '<div class="success">✓ NiCad installation validated successfully</div>';
+                        error.style.display = 'none';
+                        nextButton.disabled = false;
+                        // Automatically move to next step after successful validation
+                        setTimeout(() => nextStep('detection'), 1000);
+                    } else {
+                        error.textContent = message.error;
+                        error.style.display = 'block';
+                        nextButton.disabled = true;
+                    }
+                    break;
+                case 'ollamaConnectionResult':
+                    const testButton = document.getElementById('testOllama');
+                    testButton.disabled = false;
+                    if (message.success) {
+                        testButton.textContent = '✓ Connected';
+                        testButton.style.background = 'var(--vscode-notificationsInfoIcon-foreground)';
+                    } else {
+                        testButton.textContent = '✗ Failed';
+                        setTimeout(() => {
+                            testButton.textContent = 'Test Connection';
+                            testButton.style.background = '';
+                        }, 3000);
+                    }
+                    break;
+                case 'ollamaModelsResult':
+                    const select = document.getElementById('ollamaModel');
+                    const ollamaStatus = document.getElementById('ollamaStatus');
+                    if (message.ok) {
+                        if (message.models && message.models.length > 0) {
+                            select.innerHTML = '';
+                            for (const m of message.models) {
+                                const opt = document.createElement('option');
+                                opt.value = m;
+                                opt.textContent = m;
+                                select.appendChild(opt);
+                            }
+                            ollamaStatus.style.color = 'var(--vscode-notificationsInfoIcon-foreground)';
+                            ollamaStatus.textContent = '✓ Connected to Ollama. ' + message.models.length + ' model(s) installed.';
+                        } else {
+                            ollamaStatus.style.color = 'var(--vscode-errorForeground)';
+                            ollamaStatus.textContent = '⚠ Ollama is running but has no models. Run: ollama pull codellama';
+                        }
+                    } else {
+                        ollamaStatus.style.color = 'var(--vscode-errorForeground)';
+                        ollamaStatus.textContent = '✗ ' + message.error;
+                    }
+                    break;
+                case 'apiKeyValidationResult':
+                    const sid = message.provider === 'openai' ? 'gptKeyStatus' : 'claudeKeyStatus';
+                    const sel = document.getElementById(sid);
+                    sel.textContent = (message.ok ? '✓ ' : '✗ ') + message.message;
+                    sel.style.color = message.ok ? 'var(--vscode-notificationsInfoIcon-foreground)' : 'var(--vscode-errorForeground)';
+                    break;
+            }
+        });
+
+        // Initial progress update
+        updateProgress();
+    </script>
+</body>
+</html>

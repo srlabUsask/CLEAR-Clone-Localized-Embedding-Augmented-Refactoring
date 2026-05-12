@@ -1,0 +1,488 @@
+{
+  "name": "clear",
+  "displayName": "CLEAR — Clone Learning Enhanced AI Refactoring",
+  "description": "Just-in-time code clone detection (powered by NiCad) plus RAG-augmented refactoring with online learning from accepted and rejected suggestions.",
+  "version": "1.0.0",
+  "publisher": "clear-tools",
+  "license": "MIT",
+  "icon": "media/nicode.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/srlabUsask/CLEAR-Clone-Localized-Embedding-Augmented-Refactoring.git"
+  },
+  "bugs": {
+    "url": "https://github.com/srlabUsask/CLEAR-Clone-Localized-Embedding-Augmented-Refactoring/issues"
+  },
+  "engines": {
+    "vscode": "^1.96.0"
+  },
+  "categories": [
+    "Linters",
+    "Programming Languages",
+    "Other"
+  ],
+  "keywords": [
+    "clone detection",
+    "refactoring",
+    "RAG",
+    "code quality",
+    "duplicated code",
+    "NiCad",
+    "Ollama"
+  ],
+  "main": "./src/core/extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "clone-detection",
+          "title": "CLEAR",
+          "icon": "media/nicode.svg"
+        }
+      ]
+    },
+    "views": {
+      "clone-detection": [
+        {
+          "id": "CloneDetector",
+          "name": "Clone Detector",
+          "type": "webview"
+        },
+        {
+          "id": "RefactoringAssistant",
+          "name": "Refactoring Assistant",
+          "type": "webview"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "extension.openCloneDetector",
+        "title": "Open Clone Detector"
+      },
+      {
+        "command": "extension.detectClones",
+        "title": "Detect Code Clones"
+      },
+      {
+        "command": "extension.refactorClones",
+        "title": "Refactor Selected Clones"
+      },
+      {
+        "command": "extension.explainRefactoring",
+        "title": "Explain Refactoring Suggestions"
+      },
+      {
+        "command": "extension.sendToRefactoringAssistant",
+        "title": "Send Clones to Refactoring Assistant"
+      },
+      {
+        "command": "extension.provideFeedback",
+        "title": "Provide Feedback on Refactoring"
+      },
+      {
+        "command": "extension.testOllamaConnection",
+        "title": "Test Ollama Connection"
+      },
+      {
+        "command": "extension.resetSetup",
+        "title": "CLEAR: Reset Setup Wizard"
+      },
+      {
+        "command": "extension.resetKnowledgeBase",
+        "title": "CLEAR: Clear Learned Refactoring Patterns"
+      },
+      {
+        "command": "extension.toggleVerifier",
+        "title": "CLEAR: Toggle Compile Verification"
+      },
+      {
+        "command": "extension.showLlmTrace",
+        "title": "CLEAR: Show LLM Trace"
+      },
+      {
+        "command": "extension.warmupLocalModel",
+        "title": "CLEAR: Warm Up Local Model"
+      },
+      {
+        "command": "extension.switchAIProvider",
+        "title": "CLEAR: Switch AI Provider"
+      },
+      {
+        "command": "extension.setAnthropicApiKey",
+        "title": "CLEAR: Set Anthropic API Key"
+      },
+      {
+        "command": "extension.setOpenAIApiKey",
+        "title": "CLEAR: Set OpenAI API Key"
+      },
+      {
+        "command": "RefactoringAssistant.focus",
+        "title": "Focus Refactoring Assistant"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "extension.detectClones",
+          "group": "navigation"
+        },
+        {
+          "command": "extension.refactorClones",
+          "group": "navigation"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "extension.detectClones",
+          "group": "navigation",
+          "when": "view == CloneDetector"
+        },
+        {
+          "command": "extension.refactorClones",
+          "group": "navigation",
+          "when": "view == RefactoringAssistant"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "CLEAR",
+      "properties": {
+        "nicad.granularity": {
+          "type": "string",
+          "default": "functions",
+          "enum": [
+            "functions",
+            "blocks",
+            "classes"
+          ],
+          "description": "Granularity at which clones are detected (functions/methods, code blocks, or whole classes)."
+        },
+        "nicad.config": {
+          "type": "string",
+          "default": "default-report",
+          "enum": [
+            "default-report",
+            "type1-report",
+            "type2c-report",
+            "type3-1-report"
+          ],
+          "description": "Clone type for NiCad: type1 (exact), type2c (consistent renames), type3-1 (near-miss with up to 30% line differences), or default (near-miss type 3-1 with blind renames)."
+        },
+        "nicad.modelProvider": {
+          "type": "string",
+          "default": "openai",
+          "enum": [
+            "openai",
+            "ollama",
+            "anthropic"
+          ],
+          "description": "LLM provider for code refactoring suggestions"
+        },
+        "nicad.ollamaEmbeddingModel": {
+          "type": "string",
+          "default": "nomic-embed-text",
+          "description": "Ollama model used for *embeddings* (RAG retrieval, refactor priority signals). This is intentionally separate from the chat model — embedding-specific models like nomic-embed-text (274 MB) are an order of magnitude faster than running embeddings through a general chat model like llama3 (8 B). Run `ollama pull nomic-embed-text` once to install. Falls back to nicad.ollamaModel only if explicitly set to an empty string."
+        },
+        "nicad.ollamaModel": {
+          "type": "string",
+          "default": "qwen2.5-coder:7b",
+          "enum": [
+            "qwen2.5-coder:7b",
+            "qwen2.5-coder:14b",
+            "deepseek-coder-v2:lite",
+            "deepseek-coder-v2:lite-instruct",
+            "deepseek-coder:6.7b-instruct",
+            "codellama:13b-instruct",
+            "codellama",
+            "starcoder2:15b",
+            "codegemma:7b",
+            "codestral",
+            "wizardcoder",
+            "llama3",
+            "mistral"
+          ],
+          "description": "Ollama chat model used to generate refactoring suggestions. Qwen2.5-Coder and DeepSeek-Coder-v2-Lite are the current strongest open-source code models in the 7-14B range and are the recommended defaults. The `enum` is for the dropdown UX only — any pulled model name works as a string value. See README for VRAM footprints."
+        },
+        "nicad.ollamaKeepAlive": {
+          "type": "string",
+          "default": "30m",
+          "description": "How long Ollama keeps the model loaded in VRAM after a request completes. Default '30m' is a good compromise — long enough to span a demo + a few follow-up refactors without paying the 5-30s cold-load penalty between calls. Use '-1' to pin the model permanently (until VS Code closes), '0' to evict immediately (saves VRAM, slow first call), or any duration like '2h' / '15m'. Particularly important on A6000-class GPUs where you can afford to keep multiple models hot."
+        },
+        "nicad.ollamaAutoWarmup": {
+          "type": "boolean",
+          "default": true,
+          "description": "Send a tiny no-op request to Ollama on extension activation so the selected chat + embedding models are already loaded into VRAM by the time you click Refactor. Eliminates the cold-start lag on the first real refactoring of a session. Off-mode value: first refactoring will pay 5-30s of model-load latency; subsequent calls are warm."
+        },
+        "nicad.ollamaVramGB": {
+          "type": "number",
+          "default": 0,
+          "description": "GPU VRAM in gigabytes. Default 0 means 'auto-detect via nvidia-smi'. Set explicitly when auto-detection is wrong (e.g. multi-GPU, ROCm, or running Ollama on a different host than VS Code). CLEAR uses this to pick the largest num_ctx whose (model weights + KV cache) fits in 92% of VRAM, keeping the model fully on GPU. Examples: 10 (RTX 3080), 16 (RTX 4080), 24 (RTX 4090), 48 (RTX A6000), 80 (H100)."
+        },
+        "nicad.ollamaContextWindow": {
+          "type": "number",
+          "default": 0,
+          "description": "Override num_ctx (the Ollama context window) for refactoring prompts. Default 0 = use a per-model auto-tuned value (16384 for qwen2.5-coder / deepseek-coder-v2; 12288 for codellama / starcoder / codegemma; 8192 for general llama3 / mistral; 4096 for phi). Increase if you see [ollama] warning messages about prompt approaching num_ctx, or if the model produces malformed/truncated output. Higher values use more VRAM."
+        },
+        "nicad.ollamaEndpoint": {
+          "type": "string",
+          "default": "http://localhost:11434",
+          "description": "Ollama API endpoint URL"
+        },
+        "nicad.anthropicModel": {
+          "type": "string",
+          "default": "claude-sonnet-4-6",
+          "enum": [
+            "claude-opus-4-7",
+            "claude-sonnet-4-6",
+            "claude-haiku-4-5-20251001",
+            "claude-opus-4-5-20250930",
+            "claude-sonnet-4-5-20250929",
+            "claude-opus-4-20250514",
+            "claude-sonnet-4-20250514",
+            "claude-3-7-sonnet-20250219",
+            "claude-3-5-sonnet-20241022"
+          ],
+          "description": "Anthropic model to use for refactoring suggestions. Sonnet 4.6 is the recommended default for refactoring quality vs latency. Use Opus 4.7 for the hardest cases (slower, more expensive). claude-3-opus-20240229 and claude-3-haiku-20240307 were deprecated by Anthropic on 2026-01-05 and are no longer in this list — if you have them pinned in user settings, CLEAR will auto-map them to a current model and warn once."
+        },
+        "nicad.refactorMode": {
+          "type": "string",
+          "default": "single-function",
+          "enum": ["single-function", "consolidate-clones"],
+          "enumDescriptions": [
+            "Refactor each clone instance independently. Each function gets its own focused, small-context prompt and its own LLM call (parallelised). Best for small/medium local models — doesn't ask the model to plan across multiple sites at once.",
+            "Bundle up to nicad.maxClonesPerRefactor instances into a single prompt and ask the model to produce ONE shared helper plus N call sites. Genuinely consolidates the duplication, but requires a larger context window and a more capable model."
+          ],
+          "description": "How CLEAR sends clones to the LLM. 'single-function' (default) processes each clone independently with its own small prompt — best fit for 7-14 B local models and small context windows. 'consolidate-clones' bundles them into one prompt for true consolidation across N call sites — needs a stronger model and more context."
+        },
+        "nicad.maxClonesPerRefactor": {
+          "type": "number",
+          "default": 5,
+          "description": "Maximum clone instances sent to the LLM per refactoring request. Clone classes routinely have dozens of instances; sending all of them inflates the prompt past num_ctx without giving the model extra information (the duplication pattern is the same in every instance). Sending K=5 representatives is enough for the model to identify the pattern and produce a helper. The remaining instances still hold the pattern after Apply — run 'Refactor with AI' again to handle them, or raise this setting. Higher values trade prompt size for fewer follow-up passes."
+        },
+        "nicad.agenticMode": {
+          "type": "boolean",
+          "default": false,
+          "description": "Enable a two-turn agentic refactoring flow that mimics Claude Code's plan-then-execute pattern. Turn 1 asks the model for a structured refactoring plan only (no code). Turn 2 asks the model to translate the plan into code. Costs 2× wall time per refactoring but dramatically improves quality on 7-14 B local models, because each turn is narrowly scoped instead of asking the model to plan + write code + format JSON in a single forward pass. Disabled by default to keep latency predictable; opt in if first-turn quality is unsatisfactory."
+        },
+        "nicad.cotPromptEnabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Use a chain-of-thought refactoring prompt. The model writes 5 short reasoning steps (identify duplication skeleton, what varies, refactoring choice + justification, helper signature, self-check) before committing to JSON. Empirically lifts first-pass parse-rate ~25% on 7-16B local models like deepseek-coder-v2:lite and qwen2.5-coder. The reasoning is captured and surfaced in the Refactoring Assistant view as a 'Why this refactor' transparency block. Costs ~15-25% more output tokens. Disable to fall back to the direct JSON-only prompt."
+        },
+        "nicad.ragEnabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable RAG-based refactoring engine"
+        },
+        "nicad.debug": {
+          "type": "boolean",
+          "default": false,
+          "description": "Enable debug mode with verbose logging"
+        },
+        "nicad.telemetry": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable anonymous usage telemetry to help improve the extension"
+        },
+        "nicad.timeout": {
+          "type": "number",
+          "default": 300,
+          "description": "Timeout in seconds for NiCad execution"
+        },
+        "nicad.cacheResults": {
+          "type": "boolean",
+          "default": true,
+          "description": "Cache clone detection results for faster subsequent runs"
+        },
+        "nicad.language": {
+          "type": "string",
+          "default": "java",
+          "enum": [
+            "java",
+            "c",
+            "cs",
+            "py",
+            "php",
+            "rb",
+            "rs",
+            "swift",
+            "sol",
+            "atl",
+            "wsdl"
+          ],
+          "enumDescriptions": [
+            "Java",
+            "C (also covers C++ with reduced fidelity — templates, namespaces, classes are approximated)",
+            "C#",
+            "Python",
+            "PHP",
+            "Ruby",
+            "Rust",
+            "Swift",
+            "Solidity",
+            "ATL",
+            "WSDL"
+          ],
+          "description": "Language code passed to NiCad. NiCad's TXL extractors define the supported set."
+        },
+        "nicad.detectOnSave": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically detect clones when saving files"
+        },
+        "nicad.subjectSystemPath": {
+          "type": "string",
+          "default": "",
+          "description": "Optional override for the directory NiCad scans (the 'subject system'). If empty, the active workspace folder is used. Useful when you only want to scan a subdirectory like 'src/' instead of the whole workspace, or when working in a multi-root workspace."
+        },
+        "nicad.keepOutputArtifacts": {
+          "type": "boolean",
+          "default": false,
+          "description": "Keep NiCad's intermediate output (sibling *_functions-blind-clones/ directories, timestamped .log files) after detection finishes. When false (default), the extension cleans these up after parsing the XML so they don't pollute the developer's filesystem next to their project."
+        },
+        "nicad.jitMode": {
+          "type": "boolean",
+          "default": true,
+          "description": "Just-in-time mode: when a file is saved, run NiCad and surface any clone classes that include the saved file as inline diagnostics (squigglies) plus a Refactor-with-AI quick fix. Requires nicad.detectOnSave to also be true."
+        },
+        "nicad.jitDebounceMs": {
+          "type": "number",
+          "default": 1500,
+          "description": "Wait this many milliseconds after a save before running JIT detection. Coalesces rapid saves."
+        },
+        "nicad.scoring.dispersionWeight": {
+          "type": "number",
+          "default": 0.25,
+          "description": "Weight α in the file-dispersion factor (1 + α·log2(fileCount)). Higher values rank cross-file clones above single-file ones more aggressively. Set to 0 to disable dispersion entirely."
+        },
+        "nicad.scoring.dispersionCap": {
+          "type": "number",
+          "default": 3,
+          "description": "Cap on log2(fileCount) used by the dispersion factor. The default cap of 3 means going beyond 8 files yields no additional boost."
+        },
+        "nicad.scoring.typePenaltyExp": {
+          "type": "number",
+          "default": 1.5,
+          "description": "Exponent β in the clone-type factor (similarity/100)^β. Penalizes Type-3 (gappy) clones, which are harder to safely unify than Type-1/Type-2c. Set to 0 to disable."
+        },
+        "nicad.scoring.posLearningWeight": {
+          "type": "number",
+          "default": 0.6,
+          "description": "Weight γ⁺ in the positive learning factor (1 + γ⁺·max(0, posSim − τ⁺)). Boosts clones similar to previously *accepted* refactorings. Set to 0 to disable the positive learning signal."
+        },
+        "nicad.scoring.posLearningThreshold": {
+          "type": "number",
+          "default": 0.5,
+          "description": "Threshold τ⁺ below which a positive RAG similarity does not contribute to the score."
+        },
+        "nicad.scoring.negLearningWeight": {
+          "type": "number",
+          "default": 0.5,
+          "description": "Weight γ⁻ in the negative learning factor (1 − γ⁻·max(0, negSim − τ⁻)). De-prioritizes clones similar to previously *rejected* refactoring attempts. Set to 0 to disable the negative learning signal."
+        },
+        "nicad.scoring.negLearningThreshold": {
+          "type": "number",
+          "default": 0.7,
+          "description": "Threshold τ⁻ below which a negative RAG similarity does not contribute to the score. Set higher than τ⁺ so only strong matches with rejected attempts cause demotion."
+        },
+        "nicad.analysisTimeoutSec": {
+          "type": "number",
+          "default": 0,
+          "description": "Hard timeout (seconds) for a single Refactor With AI analysis. Default 0 = auto-derive from model size + clone count + repair budget. The auto value is generous for large reasoning models (R1-70B → ~180s/slot) and tight for fast 7B models (~25s/slot). Set explicitly when you need to override (e.g. very large clone classes on slow hardware)."
+        },
+        "nicad.llmTrace.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Log every LLM request and response to the 'CLEAR LLM Trace' Output channel: full prompt sent, full raw response, sampling parameters, token counts, latency. Single source of truth for what the model saw and produced. Useful for prompt iteration, paper reproducibility, and audit trails. Disable to silence the channel entirely."
+        },
+        "nicad.llmTrace.revealOnRequest": {
+          "type": "boolean",
+          "default": false,
+          "description": "Auto-focus the LLM Trace channel each time a request is made. Useful for live demos. Off by default — most users open the channel manually via 'CLEAR: Show LLM Trace'."
+        },
+        "nicad.testExecution.enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "Run the project's test suite after Apply to verify behaviour preservation. Auto-detects pytest (Python), JUnit via Maven/Gradle (Java), cargo test (Rust), npm test (Node), ctest (CMake). On failure, offers Undo. Default OFF — running tests adds latency proportional to your test suite. Toggleable per-session via the status bar."
+        },
+        "nicad.testExecution.command": {
+          "type": "string",
+          "default": "",
+          "description": "Override the auto-detected test command. Useful for monorepos, custom runners, or when you want to scope to a single module. Example: 'mvn test -pl module-x' or 'pytest tests/refactor_critical/'. Empty = auto-detect."
+        },
+        "nicad.testExecution.timeoutSec": {
+          "type": "number",
+          "default": 120,
+          "description": "Hard timeout for the post-Apply test run. After this, the test process is killed and the verdict is reported as 'timed out'. Default 120s — enough for typical impacted-test runs without wedging the demo."
+        },
+        "nicad.verifier.javacClasspath": {
+          "type": "string",
+          "default": "",
+          "description": "Classpath passed to `javac -classpath` when verifying Java refactorings. Without this, single-file javac can't resolve cross-class references (org.foo.Bar) and reports them as 'cannot find symbol' — which CLEAR demotes to 'inconclusive', so verification is mostly inert. With a real classpath, Java verification actually means something. Set to your project's compiled-output directories joined with `:` on Linux/macOS or `;` on Windows. Example: '/path/to/jhotdraw/target/classes:/path/to/jhotdraw/lib/*'. CLEAR also auto-detects common locations (target/classes, build/classes/java/main, etc.) when this setting is empty — typically one `mvn compile` or `gradle build` is enough."
+        },
+        "nicad.verifier.enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "Run the LLM's proposed replacement through the language-native syntax checker (javac / python -m py_compile / gcc -fsyntax-only / etc.) and feed parse errors back to the model for a bounded repair loop. Default OFF — verification adds latency (especially with javac on a large Java project) and the developer can compile-check manually. Toggle live via the status bar item or the 'CLEAR: Toggle Compile Verification' command."
+        },
+        "nicad.verifier.maxRepairs": {
+          "type": "number",
+          "default": 1,
+          "description": "Maximum number of LLM repair attempts per failing suggestion. Each repair sends the parse diagnostics back to the model. Higher values cost more tokens but improve final parse-rate."
+        },
+        "nicad.verifier.concurrency": {
+          "type": "number",
+          "default": 3,
+          "description": "How many suggestions to verify (and possibly repair) in parallel. Most useful when running a slow local model — without parallelism, 8 suggestions × 1 repair = 16 sequential LLM calls, which can blow the analysis watchdog. Ollama serializes generation requests internally, so values above 3 give diminishing returns."
+        },
+        "nicad.verifier.verifiedBoost": {
+          "type": "number",
+          "default": 0.05,
+          "description": "Re-rank boost applied to KB records whose accepted refactoring was verified by the language-native compiler at Apply time. Bumps verified examples above equally-similar unverified ones during RAG retrieval. Set to 0 to disable; set higher to weight verified examples more aggressively."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "test:unit": "node tests/unit/run-tests.js",
+    "test": "node tests/unit/run-tests.js",
+    "eval": "node src/eval/runEvaluation.js",
+    "package": "vsce package",
+    "prepare": "husky install || true"
+  },
+  "devDependencies": {
+    "@types/mocha": "^10.0.10",
+    "@types/node": "20.x",
+    "@types/vscode": "^1.96.0",
+    "@vscode/test-cli": "^0.0.10",
+    "@vscode/test-electron": "^2.4.1",
+    "@vscode/vsce": "^3.9.1",
+    "eslint": "^9.19.0",
+    "husky": "^8.0.3",
+    "lint-staged": "^15.0.0",
+    "prettier": "^3.2.0",
+    "typescript": "^5.2.2"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.93.0",
+    "dotenv": "^16.4.7",
+    "glob": "^11.0.2",
+    "node-fetch": "^2.6.7",
+    "openai": "^4.104.0",
+    "qs": "^6.11.2",
+    "xml2js": "^0.6.2"
+  },
+  "lint-staged": {
+    "*.js": "eslint --fix",
+    "*.{js,css,md,html,json}": "prettier --write"
+  },
+  "directories": {
+    "test": "tests"
+  },
+  "author": ""
+}

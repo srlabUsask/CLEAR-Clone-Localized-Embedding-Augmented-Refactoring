@@ -1,0 +1,15 @@
+{
+  "name": "python-extract-method-stats",
+  "language": "py",
+  "description": "Two near-duplicate Python functions sharing the same loop+predicate scaffolding.",
+  "clones": [
+    {
+      "$": { "file": "/repo/src/stats.py", "startline": 7, "endline": 12 },
+      "content": "def sum_positive(xs):\n    s = 0\n    for x in xs:\n        if x > 0:\n            s += x\n    return s"
+    },
+    {
+      "$": { "file": "/repo/src/stats.py", "startline": 15, "endline": 20 },
+      "content": "def sum_even(xs):\n    s = 0\n    for x in xs:\n        if x % 2 == 0:\n            s += x\n    return s"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "name": "c-extract-method-stats",
+  "language": "c",
+  "description": "Two near-duplicate C accumulator loops — parameterise the predicate.",
+  "clones": [
+    {
+      "$": { "file": "/repo/src/stats.c", "startline": 6, "endline": 14 },
+      "content": "int sum_positive(const int* xs, size_t n) {\n    int s = 0;\n    for (size_t i = 0; i < n; i++) {\n        if (xs[i] > 0) {\n            s += xs[i];\n        }\n    }\n    return s;\n}"
+    },
+    {
+      "$": { "file": "/repo/src/stats.c", "startline": 16, "endline": 24 },
+      "content": "int sum_even(const int* xs, size_t n) {\n    int s = 0;\n    for (size_t i = 0; i < n; i++) {\n        if (xs[i] % 2 == 0) {\n            s += xs[i];\n        }\n    }\n    return s;\n}"
+    }
+  ]
+}

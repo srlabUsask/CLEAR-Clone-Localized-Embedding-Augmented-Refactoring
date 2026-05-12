@@ -1,0 +1,15 @@
+{
+  "name": "pull-up-validation",
+  "language": "java",
+  "description": "Same null-and-range guard duplicated across two service classes. Pull Up Method or shared helper.",
+  "clones": [
+    {
+      "$": { "file": "/repo/src/svc/UserService.java", "startline": 5, "endline": 15 },
+      "content": "private void validate(String name, int age) {\n    if (name == null || name.isEmpty()) throw new IllegalArgumentException(\"name\");\n    if (age < 0 || age > 150) throw new IllegalArgumentException(\"age\");\n}"
+    },
+    {
+      "$": { "file": "/repo/src/svc/AccountService.java", "startline": 5, "endline": 15 },
+      "content": "private void validate(String name, int age) {\n    if (name == null || name.isEmpty()) throw new IllegalArgumentException(\"name\");\n    if (age < 0 || age > 150) throw new IllegalArgumentException(\"age\");\n}"
+    }
+  ]
+}

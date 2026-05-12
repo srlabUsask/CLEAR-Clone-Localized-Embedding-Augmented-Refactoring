@@ -1,0 +1,15 @@
+{
+  "name": "python-pull-up-validation",
+  "language": "py",
+  "description": "Identical guard duplicated across two service classes — Pull Up Method or shared helper.",
+  "clones": [
+    {
+      "$": { "file": "/repo/src/svc/user_service.py", "startline": 5, "endline": 12 },
+      "content": "    def create(self, name, age):\n        if name is None or name == \"\":\n            raise ValueError(\"name is required\")\n        if age < 0 or age > 150:\n            raise ValueError(\"age out of range\")"
+    },
+    {
+      "$": { "file": "/repo/src/svc/account_service.py", "startline": 5, "endline": 12 },
+      "content": "    def create(self, name, age):\n        if name is None or name == \"\":\n            raise ValueError(\"name is required\")\n        if age < 0 or age > 150:\n            raise ValueError(\"age out of range\")"
+    }
+  ]
+}

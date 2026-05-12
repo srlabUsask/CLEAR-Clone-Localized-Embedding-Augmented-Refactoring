@@ -1,0 +1,33 @@
+.vscode/**
+.vscode-test/**
+**/*.map
+**/.eslintrc*
+**/.git/**
+**/.gitignore
+.gitignore
+**/node_modules/.bin
+.npm-debug.log
+npm-debug.log
+yarn-error.log
+**/.DS_Store
+.husky/**
+.github/**
+tests/**
+src/eval/**
+eval-results.json
+ANALYSIS_AND_IMPROVEMENTS.md
+TESTING.md
+OLLAMA_SETUP.md
+loading.html
+install.sh
+data/**
+models/**
+
+# NiCad's transient output directories — generated next to a workspace when
+# detection runs; never belongs in the packaged extension.
+examples/*_functions-clones/**
+examples/*_functions-blind-clones/**
+examples/*_functions-consistent-clones/**
+examples/*_blocks-clones/**
+examples/*_classes-clones/**
+examples/*_functions-clones-*.log

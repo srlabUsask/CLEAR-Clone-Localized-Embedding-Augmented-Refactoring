@@ -1,0 +1,15 @@
+{
+  "name": "replace-conditional-with-polymorphism",
+  "language": "java",
+  "description": "Two compute methods with the same big switch on shape kind. Replace Conditional with Polymorphism.",
+  "clones": [
+    {
+      "$": { "file": "/repo/src/Geom.java", "startline": 10, "endline": 28 },
+      "content": "public double area(Shape s) {\n    switch (s.kind) {\n        case CIRCLE: return Math.PI * s.r * s.r;\n        case SQUARE: return s.side * s.side;\n        case RECT:   return s.w * s.h;\n        default: throw new IllegalStateException();\n    }\n}"
+    },
+    {
+      "$": { "file": "/repo/src/Render.java", "startline": 40, "endline": 58 },
+      "content": "public double computeArea(Shape s) {\n    switch (s.kind) {\n        case CIRCLE: return Math.PI * s.r * s.r;\n        case SQUARE: return s.side * s.side;\n        case RECT:   return s.w * s.h;\n        default: throw new IllegalStateException();\n    }\n}"
+    }
+  ]
+}

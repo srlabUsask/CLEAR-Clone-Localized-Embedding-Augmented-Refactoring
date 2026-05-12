@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline';">
+    <style>
+        body {
+            padding: 16px;
+            font-family: var(--vscode-font-family);
+            color: var(--vscode-foreground);
+            background-color: var(--vscode-editor-background);
+        }
+        h2 { margin-top: 0; }
+        .status {
+            background: var(--vscode-textBlockQuote-background);
+            border-left: 3px solid var(--vscode-textLink-foreground);
+            padding: 10px 12px;
+            margin-bottom: 16px;
+            font-size: 12px;
+        }
+        .status .row {
+            display: flex;
+            justify-content: space-between;
+            margin: 2px 0;
+        }
+        .status .label { color: var(--vscode-descriptionForeground); }
+        .status .value { font-family: var(--vscode-editor-font-family); }
+        button {
+            background: var(--vscode-button-background);
+            color: var(--vscode-button-foreground);
+            border: none;
+            padding: 8px 14px;
+            cursor: pointer;
+            border-radius: 2px;
+            font-size: 13px;
+        }
+        button:hover { background: var(--vscode-button-hoverBackground); }
+        button.secondary {
+            background: var(--vscode-button-secondaryBackground);
+            color: var(--vscode-button-secondaryForeground);
+        }
+        button.secondary:hover { background: var(--vscode-button-secondaryHoverBackground); }
+        .button-row { display: flex; gap: 8px; flex-wrap: wrap; }
+        .help {
+            color: var(--vscode-descriptionForeground);
+            font-size: 12px;
+            margin-top: 12px;
+        }
+    </style>
+</head>
+<body>
+    <h2>CLEAR — Clone Learning Enhanced AI Refactoring</h2>
+
+    <div class="status">
+        <div class="row"><span class="label">Subject system</span><span class="value" id="subjectSystem" title="Directory NiCad will scan">—</span></div>
+        <div class="row"><span class="label">NiCad path</span><span class="value" id="nicadPath">—</span></div>
+        <div class="row"><span class="label">Language</span><span class="value" id="language">—</span></div>
+        <div class="row"><span class="label">Granularity</span><span class="value" id="granularity">—</span></div>
+        <div class="row"><span class="label">Clone type</span><span class="value" id="cloneType">—</span></div>
+        <div class="row"><span class="label">AI provider</span><span class="value" id="aiProvider">—</span></div>
+    </div>
+
+    <div class="button-row">
+        <button id="detectBtn">Detect Clones</button>
+        <button id="chooseSubjectBtn" class="secondary" title="Override which directory NiCad scans">Choose subject system…</button>
+        <button id="settingsBtn" class="secondary">Settings</button>
+        <button id="resetKbBtn" class="secondary">Clear Learned Patterns</button>
+        <button id="resetBtn" class="secondary">Reset Setup</button>
+    </div>
+
+    <p class="help">
+        Click <b>Detect Clones</b> to run NiCad against the open workspace.
+        Results will appear here. Click any clone class to expand sources, jump to
+        a clone instance, or send it to the Refactoring Assistant.
+    </p>
+
+    <script>
+        const vscode = acquireVsCodeApi();
+
+        document.getElementById('detectBtn').addEventListener('click', () => {
+            vscode.postMessage({ command: 'handleDetection' });
+        });
+        document.getElementById('chooseSubjectBtn').addEventListener('click', () => {
+            vscode.postMessage({ command: 'chooseSubjectSystem' });
+        });
+        document.getElementById('settingsBtn').addEventListener('click', () => {
+            vscode.postMessage({ command: 'openSettings' });
+        });
+        document.getElementById('resetBtn').addEventListener('click', () => {
+            vscode.postMessage({ command: 'resetSetup' });
+        });
+        document.getElementById('resetKbBtn').addEventListener('click', () => {
+            vscode.postMessage({ command: 'resetKnowledgeBase' });
+        });
+
+        window.addEventListener('message', event => {
+            const msg = event.data;
+            if (msg.command === 'updateStatus') {
+                for (const k of ['subjectSystem', 'nicadPath', 'language', 'granularity', 'cloneType', 'aiProvider']) {
+                    const el = document.getElementById(k);
+                    if (el && msg[k] !== undefined) el.textContent = msg[k] || '—';
+                }
+            }
+        });
+    </script>
+</body>
+</html>

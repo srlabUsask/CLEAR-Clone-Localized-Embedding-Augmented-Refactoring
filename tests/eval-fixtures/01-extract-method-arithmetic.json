@@ -1,0 +1,15 @@
+{
+  "name": "extract-method-arithmetic",
+  "language": "java",
+  "description": "Two methods that compute a sum with the same loop pattern. Classic Extract Method opportunity.",
+  "clones": [
+    {
+      "$": { "file": "/repo/src/StatsA.java", "startline": 10, "endline": 18 },
+      "content": "public int totalA(int[] xs) {\n    int s = 0;\n    for (int i = 0; i < xs.length; i++) {\n        s += xs[i];\n    }\n    return s;\n}"
+    },
+    {
+      "$": { "file": "/repo/src/StatsB.java", "startline": 22, "endline": 30 },
+      "content": "public int totalB(int[] ys) {\n    int s = 0;\n    for (int i = 0; i < ys.length; i++) {\n        s += ys[i];\n    }\n    return s;\n}"
+    }
+  ]
+}
